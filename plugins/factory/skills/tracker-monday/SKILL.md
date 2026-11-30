@@ -12,7 +12,7 @@ The orchestrator and the intake/shipper agents call these four operations. Logic
 
 | Operation | Effect |
 |---|---|
-| `get(ticket)` | Write `ticket.md` (format below). |
+| `get(ticket)` | Write `ticket.md` (format below), including the parent chain. |
 | `move(ticket, logical_state)` | Set the tracker status to `config.states[logical_state]`. |
 | `comment(ticket, text)` | Post `text` as a comment/update. |
 | `link_pr(ticket, url)` | Post a comment "Pull request: <url>" (and set a link field if the board has one). |
@@ -25,12 +25,19 @@ The orchestrator and the intake/shipper agents call these four operations. Logic
 URL: <tracker url>
 Status: <current status>
 Type: <story | bug | task | ...>
+Labels: <labels, components or tags, comma-separated; "none">
 
 ## Description
 <description, converted to markdown>
 
 ## Acceptance criteria
 <list; "None stated" if absent>
+
+## Parent chain
+<nearest first, one per line: `- <key or item name>: <title> (<type>)`; "None" when there is no parent>
+
+## Branch mentions
+<verbatim sentences from the ticket or a parent description that name a target/base branch, each with its source key; "None">
 
 ## Comments
 <last relevant comments, newest first, max 10>
@@ -52,7 +59,7 @@ Type: <story | bug | task | ...>
 
 ## Operations
 
-- **get**: the ticket is an item id, or a name/key. Use `mcp__claude_ai_monday_com__get_board_items_page` on the resolved board (filter by id, or search the name). Include column values and updates. Item URL: `https://<account>.monday.com/boards/<board>/pulses/<item>` if the tool does not return one.
+- **get**: the ticket is an item id, or a name/key. Use `mcp__claude_ai_monday_com__get_board_items_page` on the resolved board (filter by id, or search the name). Include column values and updates. Item URL: `https://<account>.monday.com/boards/<board>/pulses/<item>` if the tool does not return one. Parent chain: the parent item when the item is a subitem, else the item linked by a connect-boards column that points to an epic/parent board; repeat on each parent, max 5 levels, stop on a repeat. None available: "None". Keys in the chain are item names.
 - **move**: find the status column with the board's column info (`mcp__claude_ai_monday_com__get_column_type_info` / board columns). Confirm the label `config.states[state]` exists on that column; if not, stop and list the available labels. Then `mcp__claude_ai_monday_com__change_item_column_values` with `{"<status_column_id>": {"label": "<label>"}}`.
 - **comment**: `mcp__claude_ai_monday_com__create_update` on the item.
 - **link_pr**: `create_update` with "Pull request: <url>". If the board has a link column meant for PRs, also set it with `change_item_column_values`.

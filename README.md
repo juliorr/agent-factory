@@ -24,11 +24,12 @@ Validate after editing, from the repo root: `claude plugin validate .`.
 
 ```
 /factory:setup
-/factory:factory <ticket> [--from <phase>] [--dry-run]
+/factory:factory <ticket> [--from <phase>] [--base <branch>] [--dry-run]
 ```
 
-- `--dry-run`: runs through review. No push, no PR, no tracker writes. Screenshots still run (local only).
-- `--from <phase>`: resume from artifacts in `.factory/<ticket>/`. Phases: `intake`, `research`, `plan`, `plan-review`, `screenshots-before`, `implement`, `verify`, `screenshots-after`, `review`, `ship`.
+- `--dry-run`: runs through review (config-only: through the config step, nothing applied). No push, no PR, no config applied, no tracker writes. Screenshots still run (read-only on remote environments).
+- `--from <phase>`: resume from artifacts in `.factory/<ticket>/`, reusing the persisted base branch. Phases: `intake`, `research`, `plan`, `plan-review`, `screenshots-before`, `implement`, `verify`, `screenshots-after`, `review`, `config`, `ship`.
+- `--base <branch>`: force the base branch for this ticket (see Base branch per ticket).
 
 ## Pipeline
 
@@ -43,9 +44,48 @@ Validate after editing, from the repo root: `claude plugin validate .`.
 | 5 | Verify | `factory-verifier` / sonnet, no edits | `verify.md` (checks + plan coverage) | On FAIL: one fix loop, then human |
 | 5b | Screenshots after | `factory-screenshotter` / sonnet | `screenshots-after.md`; PNGs of the feature branch | - |
 | 6 | Review | `factory-reviewer` / opus, read-only | `review.md` | Human approves (or one correction) |
-| 7 | Ship | `factory-shipper` / haiku | push, PR via `gh`, ticket link + comment, moved to in_review | - |
+| 6b | Config | main thread (needs your session) | `config.md`; config-only and mixed only | Human approves each change |
+| 7 | Ship | `factory-shipper` / haiku | push, PR via `gh`, ticket link + comment, moved to in_review (config-only: comment + move, no PR) | - |
 
-State lives in `.factory/<ticket>/state.json` (phase, status, timestamps, branch, PR url, corrections used).
+The base branch is resolved right after intake. Gate A (plan approval) shows it with its source, the change type, the test environment and any branch the ticket text mentions.
+
+State lives in `.factory/<ticket>/state.json` (phase, status, timestamps, base branch + source, change type, environment, client, branch, PR url, corrections used).
+
+## Base branch per ticket
+
+The base can depend on the ticket's epic or parent story:
+
+```yaml
+base_branch: master
+base_branch_by_parent:
+  DC1-11905: feature/DC1-11905-product-stand-up-commercial
+```
+
+Priority: `--base` > first match walking the parent chain upward (parent, its parent, ... epic; Jira key or monday item name) > `base_branch`. The result must exist on origin, else the run stops. It is stored in `state.json` as `base_branch` + `base_branch_source` (`flag` | `parent:<KEY>` | `default` | `gate`) and used by every later phase. A branch named in the ticket or a parent's description is shown at Gate A, never applied on its own; "Cambiar rama base" there corrects it.
+
+## Environments
+
+Some tickets are tested on a shared remote environment instead of locally:
+
+```yaml
+clients: [gpt, dsu]
+environments:
+  local: { base_url: "http://localhost:3000", start: "npm run dev", login: none }
+  testa: { base_url: "https://{client}-testa.example.com", login: user-session }
+screenshots:
+  environment: local            # default; the plan may pick another
+```
+
+- The planner writes a "Test environment" section in `plan.md` (environment, client, why). `{client}` comes from the ticket (labels, components, summary prefix) or is asked after Gate A.
+- Remote = host is not localhost. Remote environments are never started or stopped; before = their current state, after = once the change is applied there. `login: user-session` captures only through your own browser session (`chrome-mcp` / `chrome-cdp`).
+- URLs only, never credentials. Without `environments`, `screenshots.base_url` works as before.
+
+## Config-only tickets
+
+The planner sets `Change type: code | config-only | mixed` in `plan.md` and, for config changes, lists each one exactly (environment, where, setting, before -> after).
+
+- `config-only`: after Gate A, no implement, verify, review, branch, push or PR. The main thread shows each change and applies it only after you approve that change (or prints exact manual steps), writes `config.md`, takes the after screenshots, then comments on the ticket and moves it to in_review.
+- `mixed`: the normal code pipeline, plus the same config step after Gate B and before ship.
 
 Fixed rules: no Claude attribution in commits or PRs; never commit `CLAUDE.md`, `USER_PREFERENCES.md`, secrets or `.factory/`; never push to the base branch or merge the PR; at most one correction per gate; chat in Spanish, artifacts in English.
 
@@ -69,6 +109,7 @@ screenshots:
 ```
 
 - Targets = config `targets` + the screens the planner lists under "UI impact" in `plan.md`.
+- With an environment, it supplies `base_url`, `start`, `ready` and `login` (see Environments).
 - Before captures the base branch: in place when you are on it with a clean tree, otherwise in a temporary git worktree that is removed afterwards. After captures the feature branch.
 - A failed capture never fails the pipeline; the phase reports `partial` or `unavailable`.
 - The PR body lists the target names only; images stay local. Gate B shows the manifest path.

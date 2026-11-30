@@ -33,6 +33,16 @@ screenshots:
 
 Defaults: `output_dir: "~/Ticket/{ticket}"`, `before: auto`, `viewport: 1440x900`, `ready` = `base_url` on web.
 
+`environment: <name>` (optional) names an entry of the top-level `environments`; the orchestrator then takes `base_url`, `ready`, `start` and `login` from it and passes the merged excerpt. Without `environments`, the block's own `base_url` / `start` / `ready` apply.
+
+## Remote environments
+
+When the prompt says the environment is remote:
+- Never run `start`, never stop or restart anything, never install dependencies. Only poll `ready` (default `base_url`); no answer within the timeout: `unavailable`.
+- Before = the environment as it is before the change; after = after the change was applied there. Ref in the manifest is `<environment>[/<client>]` and the sha `remote`.
+- `login: user-session`: only `chrome-mcp` / `chrome-cdp` capture, through the user's own session; with any other driver mark every target `skipped: requires login`.
+- Read-only: never click anything that submits or changes data.
+
 ## Capture rules
 
 - Targets = config `targets` first, then the ones listed in plan.md "UI impact", deduped by name, in that order. Same list and order in both modes.
@@ -135,8 +145,8 @@ Used by the orchestrator (first run without a `screenshots` block) and `/factory
    - Escritorio: "Electron (Playwright)" / "macOS screencapture" (ventana o pantalla completa) / "Otro (comando propio)".
    - CLI: "VHS" (graba una sesión de terminal) / "Freeze" (imagen de la salida de un comando) / "Otro (comando propio)".
 4. Only for custom: "Comando de captura. Usá {out} para la ruta del PNG y {target} para la pantalla."
-5. "Comando para levantar la app (vacío si no hace falta):" -> `start`.
-6. Web: "URL base de la app:" (default `http://localhost:3000`) -> `base_url`, and `ready` = same URL. Other platforms with `start`: "¿Qué esperamos antes de capturar? (URL, puerto o comando; vacío = nada)" -> `ready`.
+5. "Comando para levantar la app (vacío si no hace falta):" -> `start`. Skip on web when the config has `environments` (they own `start`).
+6. Web with `environments` in the config: "¿Qué entorno usamos por defecto para las capturas?" (environment names) -> `environment`; skip `base_url`. Web without them: "URL base de la app:" (default `http://localhost:3000`) -> `base_url`, and `ready` = same URL. Other platforms with `start`: "¿Qué esperamos antes de capturar? (URL, puerto o comando; vacío = nada)" -> `ready`.
 7. "¿Qué pantallas capturamos siempre? Una por línea: `nombre ruta` (web), `nombre app_id [deep link]` (móvil), `nombre comando` (CLI/escritorio). Vacío = solo las que indique el plan." -> `targets`.
 
 Write the block with `enabled: true`, the answers, `output_dir: "~/Ticket/{ticket}"` and `before: auto`. Append it to `.claude/factory.yml` without touching other keys, then tell the user in one Spanish line what was added and where captures will go.
