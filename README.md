@@ -7,12 +7,12 @@ Runs locally, started by you. Project-specific settings live in each repo's `.cl
 ## Install
 
 ```sh
-claude plugin marketplace add /Users/juliorodriguez/Datos/Code/personal/agent-factory
+claude plugin marketplace add juliorr/agent-factory
 claude plugin install factory@agent-factory     # user scope: available in every repo
 claude plugin update factory@agent-factory      # pick up later changes to the plugin
 ```
 
-Validate after editing: `claude plugin validate /Users/juliorodriguez/Datos/Code/personal/agent-factory`.
+Validate after editing, from the repo root: `claude plugin validate .`.
 
 ## Per-repo setup
 
