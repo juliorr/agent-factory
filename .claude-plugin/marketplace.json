@@ -1,0 +1,16 @@
+{
+  "name": "agent-factory",
+  "owner": {
+    "name": "Julio Rodriguez"
+  },
+  "metadata": {
+    "description": "Local marketplace for the Factory agent pipeline plugin."
+  },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./plugins/factory",
+      "description": "Ticket-to-PR agent pipeline: intake, research, plan, EGM plan review, implement, verify, review, ship. Works with monday and Jira."
+    }
+  ]
+}

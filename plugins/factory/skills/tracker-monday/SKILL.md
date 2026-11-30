@@ -1,0 +1,60 @@
+---
+name: tracker-monday
+description: Factory tracker adapter for monday.com - get, move, comment and link_pr on a monday item through the monday MCP. Loaded by the factory orchestrator, intake and shipper when factory.yml says tracker monday.
+user-invocable: false
+---
+
+# Tracker adapter: monday
+
+## Contract
+
+The orchestrator and the intake/shipper agents call these four operations. Logical states are `in_progress` and `in_review`; map them through `config.states`.
+
+| Operation | Effect |
+|---|---|
+| `get(ticket)` | Write `ticket.md` (format below). |
+| `move(ticket, logical_state)` | Set the tracker status to `config.states[logical_state]`. |
+| `comment(ticket, text)` | Post `text` as a comment/update. |
+| `link_pr(ticket, url)` | Post a comment "Pull request: <url>" (and set a link field if the board has one). |
+
+`ticket.md` format:
+
+```markdown
+# <ticket key>: <title>
+
+URL: <tracker url>
+Status: <current status>
+Type: <story | bug | task | ...>
+
+## Description
+<description, converted to markdown>
+
+## Acceptance criteria
+<list; "None stated" if absent>
+
+## Comments
+<last relevant comments, newest first, max 10>
+```
+
+## Rules
+
+- Load the MCP tools with ToolSearch (or `searchTools`) when they are deferred.
+- If the MCP server needs authentication or is not connected, stop and tell the user. Never fall back to scraping or another API.
+- In dry run, only `get` runs. `move`, `comment` and `link_pr` are skipped and reported as skipped.
+- Comments are in English, plain text, no Claude/Anthropic attribution.
+- Never write tracker ids (board, item, column, issue ids) into any repository file.
+
+## Resolving the board
+
+1. If `<root>/USER_PREFERENCES.md` exists (local-only), read it for board ids. Use them only in memory.
+2. Otherwise resolve `config.board` ("<Workspace> / <Board>" or just "<Board>") by name: use the monday workspace/board search tools (`workspace_info`, board search) and pick the exact name match. Ambiguous or no match: stop and ask.
+3. Never persist the resolved id anywhere in the repo.
+
+## Operations
+
+- **get**: the ticket is an item id, or a name/key. Use `mcp__claude_ai_monday_com__get_board_items_page` on the resolved board (filter by id, or search the name). Include column values and updates. Item URL: `https://<account>.monday.com/boards/<board>/pulses/<item>` if the tool does not return one.
+- **move**: find the status column with the board's column info (`mcp__claude_ai_monday_com__get_column_type_info` / board columns). Confirm the label `config.states[state]` exists on that column; if not, stop and list the available labels. Then `mcp__claude_ai_monday_com__change_item_column_values` with `{"<status_column_id>": {"label": "<label>"}}`.
+- **comment**: `mcp__claude_ai_monday_com__create_update` on the item.
+- **link_pr**: `create_update` with "Pull request: <url>". If the board has a link column meant for PRs, also set it with `change_item_column_values`.
+
+If the repo has a work-item writing skill listed in `skills_by_phase.ship` (for example `writing-work-items`), load it before writing any update text.

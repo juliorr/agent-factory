@@ -1,0 +1,16 @@
+{
+  "name": "factory",
+  "version": "0.2.0",
+  "description": "Ticket-to-PR agent pipeline with per-phase models, human gates, pluggable trackers (monday, Jira) and optional before/after screenshots.",
+  "author": {
+    "name": "Julio Rodriguez"
+  },
+  "license": "MIT",
+  "keywords": [
+    "pipeline",
+    "agents",
+    "jira",
+    "monday",
+    "workflow"
+  ]
+}

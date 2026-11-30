@@ -1,0 +1,61 @@
+# Factory pipeline config, as <repo>/.claude/factory.yml. Create it with /factory:setup;
+# this file is the documented reference.
+# Keep this file free of secrets and tracker ids.
+
+# Tracker adapter: monday | jira
+tracker: monday
+
+# monday: "<Workspace> / <Board>" name, resolved by name at runtime (never put ids here).
+# jira: the project key, e.g. "ABC".
+board: "WorkCurrent Development / Tasks"
+
+# Logical states -> the real status label (monday) or target status name (Jira).
+states:
+  in_progress: "Working on it"
+  in_review: "In review"
+
+# Branch the work starts from and the PR targets. Factory never pushes to it.
+base_branch: main
+
+# Commands the verifier runs, in order. Each must exit 0 to pass.
+checks:
+  - "make lint"
+  - "make typecheck"
+  - "make test"
+
+# Repo skills each phase agent MUST load (by name) before working. Empty or omitted = none.
+# Phases: research, plan, implement, verify, review, ship
+skills_by_phase:
+  plan: [writing-plans]
+  implement: [lean-code, testing-quality, writing-comments]
+  ship: [writing-commits, writing-prs, writing-work-items]
+
+# Optional per-phase model override: haiku | sonnet | opus (or a full model id).
+# Defaults: intake=haiku, research=sonnet, plan=opus, implement=sonnet,
+#           verify=sonnet, review=opus, ship=haiku
+models:
+  implement: sonnet
+
+# Elephant-Goldfish plan review (phase 3b): full | lite | off
+# full = 5 Goldfish reviewers, lite = zoom-out + implementation-readiness.
+# Skipped with a notice when the egm plugin is not installed.
+egm: full
+
+# Before/after screenshots (optional). When the whole block is absent, the orchestrator
+# asks on the first run. "enabled: false" turns it off without asking again.
+# screenshots:
+#   enabled: true
+#   platform: web            # web | mobile | desktop | cli
+#   driver: playwright       # web: playwright | chrome-mcp | chrome-cdp
+#                            # mobile: maestro | simctl | adb
+#                            # desktop: playwright-electron | screencapture
+#                            # cli: vhs | freeze ; any platform: custom
+#   output_dir: "~/Ticket/{ticket}"   # default; {ticket} = ticket key. Gets before/, after/, screenshots.md
+#   before: auto             # auto = only when plan.md "UI impact" is yes | always | never
+#   start: "npm run dev"     # optional; run in the background and stopped afterwards
+#   ready: "http://localhost:3000"    # optional URL, port or command to wait for
+#   base_url: "http://localhost:3000" # web only
+#   viewport: { width: 1440, height: 900 }  # web only, optional
+#   targets:                 # always captured; the plan may add ticket-specific ones
+#     - { name: home, path: "/" }
+#   custom_command: ""       # driver custom: {out} = PNG path, {target} = target path/command
