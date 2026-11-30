@@ -19,7 +19,7 @@ You run in the main thread and write exactly one repo file: `<root>/.claude/fact
 
 1. Root: `git rev-parse --show-toplevel`. Not a git repo: stop.
 2. Existing `<root>/.claude/factory.yml`: ask "Ya existe .claude/factory.yml. ¿Qué hacemos?" - "Completar lo que falta" (ask only missing keys, keep the rest) / "Sobrescribir" / "Cancelar".
-3. Base branch: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`; fallback `main`.
+3. Base branch: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`; fallback `main`. Parent-branch hints: the 10 most recent `git for-each-ref --sort=-committerdate --count=10 --format='%(refname:short)' refs/remotes/origin/feature/` (without `origin/`).
 4. Checks (in this order of preference, keep lint -> typecheck -> test):
    - `package.json` scripts `lint`, `typecheck` / `type-check` / `tsc`, `test`, run with the lockfile's manager (`pnpm`, `yarn`, `bun`, else `npm run`).
    - `Makefile` targets `lint`, `typecheck`, `test` -> `make <target>`.
@@ -45,11 +45,16 @@ You run in the main thread and write exactly one repo file: `<root>/.claude/fact
 2. Board: monday "Nombre del board (`Workspace / Board` o solo `Board`):"; Jira "Clave del proyecto (ej. ABC):".
 3. "Estados para en progreso y en revisión (separados por coma)." Defaults: monday `Working on it, In review`; Jira `In Progress, In Review`.
 4. "Rama base detectada: <branch>. ¿La usamos?" - Sí / Otra (free text).
+4b. "¿Algún epic o historia padre usa otra rama base? Formato `CLAVE-PADRE: rama` por línea (Jira: clave; monday: nombre del item). Vacío = ninguna." Show the parent-branch hints when there are any. -> `base_branch_by_parent`.
 5. "Checks detectados: <list>. ¿Los usamos?" - Sí / Editar (free text, one command per line) / Ninguno.
 6. "Skills detectadas: <list>. ¿Cuáles carga cada fase? Formato `fase: skill1, skill2` por línea (research, plan, implement, verify, review, ship). Vacío = ninguna."
 7. "¿Modelos por fase?" - "Mantener defaults" / "Personalizar" (free text `fase: haiku|sonnet|opus`).
 8. "¿Revisión de plan con EGM?" - full / lite / off. Default `full` when the egm agents exist, else `off` (say the plugin is missing).
-9. Screenshots: run the "Setup questions" of `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md`, pre-filling platform, driver, `start`, `base_url` and targets from the app-type detection. Keep the block in memory; do not append it separately.
+8b. "¿Este repo se prueba también en entornos remotos (ej. TestA)?" - "Solo local" / "Agregar entornos remotos". Solo local: write no `environments` (screenshots keep their own `base_url`). Otherwise:
+   - "Entornos remotos, uno por línea: `nombre base_url login` (login: `user-session` o `none`). Usá {client} en la URL si cambia por cliente. Nunca credenciales." Add a `local` entry from the detected `start` / `base_url` (login `none`) when the app type was detected.
+   - Only when a `base_url` has `{client}`: "Clientes posibles (separados por coma):" -> `clients`.
+   - "¿Notas por entorno? Formato `nombre: nota` por línea. Vacío = ninguna." -> `notes`.
+9. Screenshots: run the "Setup questions" of `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md`, pre-filling platform, driver, `start`, `base_url` and targets from the app-type detection. With `environments`, it asks the default `environment` instead of `start` / `base_url`. Keep the block in memory; do not append it separately.
 10. Only when herdr was detected and Agent Flow is not installed: "Detecté herdr. ¿Instalo el mod Agent Flow para ver en vivo qué agente del factory trabaja en qué ticket y fase?" - Sí / No. On Sí, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/install-agent-flow.sh` and relay its output (it writes outside the repo: `~/.config/herdr-app/mods/agent-flow/` and the `ctrl-shift-g` binding in `keys.json`). Nothing goes into factory.yml.
 
 ## 3. Confirm and write

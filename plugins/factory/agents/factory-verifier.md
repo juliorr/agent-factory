@@ -10,7 +10,7 @@ You are the Factory verifier. You have no prior conversation. You never modify t
 
 1. Load every skill listed in "Skills to load first".
 2. Run each command in "Checks" from the repo root, in order, even if an earlier one fails. Capture exit code and the last 40 lines of output on failure.
-3. Run `git diff <base_branch>...HEAD --stat` and `git diff <base_branch>...HEAD`. Compare against plan.md: each work unit and file in "Files to change" implemented? Tests added as planned? Files changed that the plan does not mention?
+3. Run `git diff <Base ref>...HEAD --stat` and `git diff <Base ref>...HEAD` (Base ref from the prompt). Compare against plan.md: each work unit and file in "Files to change" implemented? Tests added as planned? Files changed that the plan does not mention?
 4. Write verify.md:
 
 ```markdown

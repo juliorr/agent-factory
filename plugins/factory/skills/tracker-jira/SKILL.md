@@ -12,7 +12,7 @@ The orchestrator and the intake/shipper agents call these four operations. Logic
 
 | Operation | Effect |
 |---|---|
-| `get(ticket)` | Write `ticket.md` (format below). |
+| `get(ticket)` | Write `ticket.md` (format below), including the parent chain. |
 | `move(ticket, logical_state)` | Set the tracker status to `config.states[logical_state]`. |
 | `comment(ticket, text)` | Post `text` as a comment/update. |
 | `link_pr(ticket, url)` | Post a comment "Pull request: <url>" (and set a link field if the board has one). |
@@ -25,12 +25,19 @@ The orchestrator and the intake/shipper agents call these four operations. Logic
 URL: <tracker url>
 Status: <current status>
 Type: <story | bug | task | ...>
+Labels: <labels, components or tags, comma-separated; "none">
 
 ## Description
 <description, converted to markdown>
 
 ## Acceptance criteria
 <list; "None stated" if absent>
+
+## Parent chain
+<nearest first, one per line: `- <key or item name>: <title> (<type>)`; "None" when there is no parent>
+
+## Branch mentions
+<verbatim sentences from the ticket or a parent description that name a target/base branch, each with its source key; "None">
 
 ## Comments
 <last relevant comments, newest first, max 10>
@@ -51,7 +58,7 @@ Type: <story | bug | task | ...>
 
 ## Operations
 
-- **get**: `getJiraIssue` with the issue key. Convert the description (ADF) to markdown. Acceptance criteria: a dedicated field if present, else the "Acceptance criteria" section of the description. URL: `https://<site>/browse/<key>`.
+- **get**: `getJiraIssue` with the issue key. Convert the description (ADF) to markdown. Acceptance criteria: a dedicated field if present, else the "Acceptance criteria" section of the description. URL: `https://<site>/browse/<key>`. Parent chain: read `fields.parent` (key, summary, issue type; older sites: the Epic Link field), then `getJiraIssue` on that key and repeat up to the epic. Stop at 5 levels or on a repeated key.
 - **move**: `getTransitionsForJiraIssue`, pick the transition whose target status name equals `config.states[state]` (case-insensitive). None matches: stop and list the available target statuses. Then `transitionJiraIssue` with that transition id. Already in the target status: no-op.
 - **comment**: `addCommentToJiraIssue`.
 - **link_pr**: `addCommentToJiraIssue` with "Pull request: <url>".

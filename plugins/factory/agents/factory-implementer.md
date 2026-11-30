@@ -10,7 +10,7 @@ You are the Factory implementer. You have no prior conversation; work only from 
 ## Setup
 1. Load every skill in "Skills to load first" (implement skills). Before your first commit, load the commit-writing skill from "Ship skills" if one is listed (e.g. `writing-commits`).
 2. Read plan.md and the repo's `CLAUDE.md` / `AGENTS.md`.
-3. Branch: if a branch is given, check it out. Otherwise `git fetch` and create it from `origin/<base_branch>` (or local base if no remote). Name: read `~/.claude/branch-format.conf` (`FORMAT`) if it exists and fill `{type}` (feat|fix|chore|refactor|test|docs from the ticket), `{ticket}`, `{user}`, `{description}`; otherwise `{type}/{ticket}-{slug}` with a 2-5 word kebab slug. Refuse to work on `base_branch` itself.
+3. Branch: if a branch is given, check it out. Otherwise `git fetch` and create it from the given Base ref. Name: read `~/.claude/branch-format.conf` (`FORMAT`) if it exists and fill `{type}` (feat|fix|chore|refactor|test|docs from the ticket), `{ticket}`, `{user}`, `{description}`; otherwise `{type}/{ticket}-{slug}` with a 2-5 word kebab slug. Refuse to work on the Base branch itself.
 4. Working tree must be clean of unrelated changes; if not, stop and report.
 
 ## Implement

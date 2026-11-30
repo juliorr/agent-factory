@@ -15,7 +15,14 @@ states:
   in_review: "In review"
 
 # Branch the work starts from and the PR targets. Factory never pushes to it.
+# Fallback when no base_branch_by_parent entry matches and no --base flag is given.
 base_branch: main
+
+# Optional per-ticket base: parent/epic key (Jira key or monday item name) -> branch.
+# The ticket's parent chain is walked upward (parent, its parent, ... epic); first match wins.
+# Priority: --base flag > first match here > base_branch. Shown at plan approval.
+# base_branch_by_parent:
+#   DC1-11905: feature/DC1-11905-product-stand-up-commercial
 
 # Commands the verifier runs, in order. Each must exit 0 to pass.
 checks:
@@ -41,6 +48,24 @@ models:
 # Skipped with a notice when the egm plugin is not installed.
 egm: full
 
+# Optional client names, used to fill {client} in an environment base_url.
+# The planner picks one from the ticket (labels, components, summary prefix) or the gate asks.
+# clients: [gpt, dsu]
+
+# Optional test environments. URLs only, never credentials.
+# Remote = base_url host is not localhost/127.0.0.1/0.0.0.0; remote ones are never started or
+# stopped. login: user-session = only reachable through your own browser session; none = public.
+# environments:
+#   local:
+#     base_url: "http://localhost:3000"
+#     start: "npm run dev"            # local only
+#     ready: "http://localhost:3000"  # optional URL, port or command
+#     login: none
+#   testa:
+#     base_url: "https://{client}-testa.example.com"
+#     login: user-session
+#     notes: "Shared test env; config editor under /admin/config"
+
 # Before/after screenshots (optional). When the whole block is absent, the orchestrator
 # asks on the first run. "enabled: false" turns it off without asking again.
 # screenshots:
@@ -52,9 +77,11 @@ egm: full
 #                            # cli: vhs | freeze ; any platform: custom
 #   output_dir: "~/Ticket/{ticket}"   # default; {ticket} = ticket key. Gets before/, after/, screenshots.md
 #   before: auto             # auto = only when plan.md "UI impact" is yes | always | never
+#   environment: local       # optional default entry of environments; it then supplies
+#                            # base_url, start, ready and login (the plan may pick another)
 #   start: "npm run dev"     # optional; run in the background and stopped afterwards
 #   ready: "http://localhost:3000"    # optional URL, port or command to wait for
-#   base_url: "http://localhost:3000" # web only
+#   base_url: "http://localhost:3000" # web only, when environment is not set
 #   viewport: { width: 1440, height: 900 }  # web only, optional
 #   targets:                 # always captured; the plan may add ticket-specific ones
 #     - { name: home, path: "/" }

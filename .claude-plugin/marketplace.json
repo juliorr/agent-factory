@@ -10,7 +10,7 @@
     {
       "name": "factory",
       "source": "./plugins/factory",
-      "description": "Ticket-to-PR agent pipeline: intake, research, plan, EGM plan review, implement, verify, review, ship. Works with monday and Jira."
+      "description": "Ticket-to-PR agent pipeline: intake, research, plan, EGM plan review, implement, verify, review, config, ship. Works with monday and Jira."
     }
   ]
 }
