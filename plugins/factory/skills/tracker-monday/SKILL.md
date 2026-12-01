@@ -8,7 +8,7 @@ user-invocable: false
 
 ## Contract
 
-The orchestrator and the intake/shipper agents call these four operations. Logical states are `in_progress` and `in_review`; map them through `config.states`.
+The orchestrator and the intake/shipper agents call these operations. Logical states are `in_progress` and `in_review`; map them through `config.states`.
 
 | Operation | Effect |
 |---|---|
@@ -16,6 +16,9 @@ The orchestrator and the intake/shipper agents call these four operations. Logic
 | `move(ticket, logical_state)` | Set the tracker status to `config.states[logical_state]`. |
 | `comment(ticket, text)` | Post `text` as a comment/update. |
 | `link_pr(ticket, url)` | Post a comment "Pull request: <url>" (and set a link field if the board has one). |
+| `whoami()` | The user the tracker MCP is authenticated as: `{id, name}`. Id in memory only. |
+| `assignee(ticket)` | The current assignee `{id, name}`, or null when unassigned. Id in memory only. |
+| `assign(ticket, user)` | Make `user` (from `whoami`) the ticket's assignee, replacing any previous one. |
 
 `ticket.md` format:
 
@@ -26,6 +29,7 @@ URL: <tracker url>
 Status: <current status>
 Type: <story | bug | task | ...>
 Labels: <labels, components or tags, comma-separated; "none">
+Assignee: <display name; "unassigned">
 
 ## Description
 <description, converted to markdown>
@@ -47,7 +51,7 @@ Labels: <labels, components or tags, comma-separated; "none">
 
 - Load the MCP tools with ToolSearch (or `searchTools`) when they are deferred.
 - If the MCP server needs authentication or is not connected, stop and tell the user. Never fall back to scraping or another API.
-- In dry run, only `get` runs. `move`, `comment` and `link_pr` are skipped and reported as skipped.
+- In dry run, only reads run (`get`, `whoami`, `assignee`). `move`, `assign`, `comment` and `link_pr` are skipped and reported as skipped.
 - Comments are in English, plain text, no Claude/Anthropic attribution.
 - Never write tracker ids (board, item, column, issue ids) into any repository file.
 
@@ -63,5 +67,9 @@ Labels: <labels, components or tags, comma-separated; "none">
 - **move**: find the status column with the board's column info (`mcp__claude_ai_monday_com__get_column_type_info` / board columns). Confirm the label `config.states[state]` exists on that column; if not, stop and list the available labels. Then `mcp__claude_ai_monday_com__change_item_column_values` with `{"<status_column_id>": {"label": "<label>"}}`.
 - **comment**: `mcp__claude_ai_monday_com__create_update` on the item.
 - **link_pr**: `create_update` with "Pull request: <url>". If the board has a link column meant for PRs, also set it with `change_item_column_values`.
+- **People column**: the column named `config.assignment.people_column` (case-insensitive); when unset, the board's only people column. Missing, or several and none configured: stop and list the people columns.
+- **whoami**: the monday MCP tool that returns the authenticated user (find it with ToolSearch "monday current user", e.g. `get_user_context`) -> `{id, name}`.
+- **assignee**: the people column's value on the item -> the first person `{id, name}`, or null when empty. Teams are reported by name, never matched as the user.
+- **assign**: `change_item_column_values` with `{"<people_column_id>": {"personsAndTeams": [{"id": <user.id>, "kind": "person"}]}}`, replacing the previous owners. Already exactly that person: no-op.
 
 If the repo has a work-item writing skill listed in `skills_by_phase.ship` (for example `writing-work-items`), load it before writing any update text.

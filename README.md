@@ -35,7 +35,7 @@ Validate after editing, from the repo root: `claude plugin validate .`.
 
 | # | Phase | Agent / model | Output in `.factory/<ticket>/` | Gate |
 |---|---|---|---|---|
-| 1 | Intake | `factory-intake` / haiku | `ticket.md`; ticket moved to in_progress | - |
+| 1 | Intake | `factory-intake` / haiku | `ticket.md`; then the main thread claims the ticket: moved to in_progress and assigned to you | Confirm if it belongs to someone else |
 | 2 | Research | `factory-researcher` / sonnet, read-only | `research.md` (CodeGraph first) | - |
 | 3 | Plan (Elephant) | `factory-planner` / opus, effort xhigh | `plan.md` | - |
 | 3b | Goldfish review | `egm:*` agents, clean context | `plan-review.md`; planner revises once | Human approves |
@@ -50,6 +50,20 @@ Validate after editing, from the repo root: `claude plugin validate .`.
 The base branch is resolved right after intake. Gate A (plan approval) shows it with its source, the change type, the test environment and any branch the ticket text mentions.
 
 State lives in `.factory/<ticket>/state.json` (phase, status, timestamps, base branch + source, change type, environment, client, branch, PR url, corrections used).
+
+## Ticket ownership
+
+Right after intake the main thread claims the ticket with the user the tracker MCP is signed in as (resolved at runtime; no names or ids in config):
+
+```yaml
+assignment:
+  assign_on_start: true      # default
+  # people_column: "Person"  # monday, when the board has several people columns
+```
+
+- Unassigned or already yours: moved to in_progress and, with `assign_on_start`, assigned to you.
+- Assigned to someone else: it asks first. "Sí, tomarlo" moves it to in_progress and assigns it to you (always); "No, detener" stops without touching it.
+- Dry run: no question, only a warning; nothing is moved or assigned. Resuming with `--from` a later phase does not claim again.
 
 ## Base branch per ticket
 

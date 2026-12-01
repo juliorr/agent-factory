@@ -14,6 +14,13 @@ states:
   in_progress: "Working on it"
   in_review: "In review"
 
+# Ticket ownership when the work starts. "You" = the user the tracker MCP is authenticated as,
+# resolved at runtime (no names or ids here). A ticket assigned to someone else always asks
+# for confirmation first; confirming moves it to in_progress and assigns it to you.
+assignment:
+  assign_on_start: true      # assign the ticket to you when it moves to in_progress
+  # people_column: "Person"  # monday only: the owner column, when the board has several
+
 # Branch the work starts from and the PR targets. Factory never pushes to it.
 # Fallback when no base_branch_by_parent entry matches and no --base flag is given.
 base_branch: main
