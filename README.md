@@ -152,7 +152,7 @@ It copies the mod to `~/.config/herdr-app/mods/agent-flow/` (an existing copy is
 
 ## Trackers
 
-Both adapters implement `get`, `move`, `comment`, `link_pr`. Logical states (`in_progress`, `in_review`) map to real names through `states`.
+Both adapters implement `get`, `move`, `comment`, `link_pr`, `whoami`, `assignee`, `assign`. Logical states (`in_progress`, `in_review`) map to real names through `states`.
 
 - monday (`skills/tracker-monday`): monday MCP. The board is resolved by name; ids are never written to a repo (a local-only `USER_PREFERENCES.md` may hold them).
 - Jira (`skills/tracker-jira`): Atlassian MCP. `board` is the project key; moves use the transition whose target status matches.
