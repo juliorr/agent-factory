@@ -30,7 +30,7 @@ Arguments: `$ARGUMENTS`
 
 1. Repo root: `git rev-parse --show-toplevel`. Not a git repo: stop.
 2. Read `<root>/.claude/factory.yml`. If missing: tell the user "No hay .claude/factory.yml en este repo. Ejecutá /factory:setup para configurarlo." and STOP. (`${CLAUDE_PLUGIN_ROOT}/templates/factory.config.yml` is the documented reference.)
-3. Validate: `tracker` in {monday, jira}; `board`, `states.in_progress`, `states.in_review`, `base_branch` present; `egm` in {full, lite, off} (default `full`). If `screenshots.enabled` is true: `platform` in {web, mobile, desktop, cli}; `driver` valid for it (web: playwright, chrome-mcp, chrome-cdp; mobile: maestro, simctl, adb; desktop: playwright-electron, screencapture; cli: vhs, freeze; any: custom); `custom_command` set when driver is `custom`; `base_url` set on web unless `screenshots.environment` is set; `environment`, when set, names a key of `environments`; `before` in {auto, always, never} (default `auto`); `output_dir` default `~/Ticket/{ticket}`. Optional `base_branch_by_parent`: map of non-empty parent key (Jira key or monday item name) -> non-empty branch name. Optional `clients`: list of non-empty names. Optional `environments`: map of name -> `{ base_url, ready?, start?, login?, notes? }`; `base_url` required; `login` in {user-session, none} (default `none`); an environment is remote when the `base_url` host is not `localhost`, `127.0.0.1` or `0.0.0.0`, and a remote one must not have `start`; `base_url` containing `{client}` requires `clients`; no `base_url` may carry userinfo (`user:pass@`) or secret-looking query params (`token`, `key`, `password`, `secret`). On error, report it and stop.
+3. Validate: `tracker` in {monday, jira}; `board`, `states.in_progress`, `states.in_review`, `base_branch` present; `egm` in {full, lite, off} (default `full`). If `screenshots.enabled` is true: `platform` in {web, mobile, desktop, cli}; `driver` valid for it (web: playwright, chrome-mcp, chrome-cdp; mobile: maestro, simctl, adb; desktop: playwright-electron, screencapture; cli: vhs, freeze; any: custom); `custom_command` set when driver is `custom`; `base_url` set on web unless `screenshots.environment` is set; `environment`, when set, names a key of `environments`; `before` in {auto, always, never} (default `auto`); `output_dir` default `~/Ticket/{ticket}`. Optional `assignment`: `assign_on_start` boolean (default `true`), `people_column` non-empty string (monday only). Optional `base_branch_by_parent`: map of non-empty parent key (Jira key or monday item name) -> non-empty branch name. Optional `clients`: list of non-empty names. Optional `environments`: map of name -> `{ base_url, ready?, start?, login?, notes? }`; `base_url` required; `login` in {user-session, none} (default `none`); an environment is remote when the `base_url` host is not `localhost`, `127.0.0.1` or `0.0.0.0`, and a remote one must not have `start`; `base_url` containing `{client}` requires `clients`; no `base_url` may carry userinfo (`user:pass@`) or secret-looking query params (`token`, `key`, `password`, `secret`). On error, report it and stop.
    - No `screenshots` key at all: run the "Setup questions" of `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md` now (it may write the block into factory.yml), then continue.
    - Screenshots skill path: resolve `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md` to an absolute path. Output dir: replace `{ticket}`, expand `~` to `$HOME`, make it absolute.
 4. Adapter path: `${CLAUDE_PLUGIN_ROOT}/skills/tracker-<tracker>/SKILL.md`. Resolve it to an absolute path; you pass it to intake and shipper.
@@ -41,6 +41,7 @@ Arguments: `$ARGUMENTS`
 { "ticket": "<ticket>", "dry_run": false, "phase": "intake", "status": "pending",
   "base_branch": null, "base_branch_source": null, "change_type": null,
   "environment": null, "client": null,
+  "claim": null,
   "branch": null, "pr_url": null, "corrections": { "plan": 0, "verify": 0, "review": 0 },
   "history": [ { "phase": "intake", "status": "done", "started_at": "<ISO>", "ended_at": "<ISO>" } ] }
 ```
@@ -86,7 +87,7 @@ You have no prior conversation. Work only from the files above.
 
 | # | Phase | subagent_type | Phase-specific fields | Output |
 |---|---|---|---|---|
-| 1 | intake | `factory:factory-intake` | Tracker, board, states, adapter path | ticket.md |
+| 1 | intake | `factory:factory-intake` | Tracker, board, adapter path, `assignment.people_column` (monday) | ticket.md (read-only; claim follows in 4.1) |
 | 2 | research | `factory:factory-researcher` | - | research.md |
 | 3 | plan | `factory:factory-planner` | Mode: draft, `environments` + `clients` excerpt, `screenshots.environment` (or "none") | plan.md |
 | 3b | plan-review | EGM Goldfish (section 5) | - | plan-review.md |
@@ -101,6 +102,18 @@ You have no prior conversation. Work only from the files above.
 After each Agent call: confirm the output file exists and is non-empty. If not, mark the phase `failed`, tell the user, stop. Exception: a screenshots phase never stops the pipeline; on a missing artifact or `unavailable` status, record it, warn in one Spanish line and continue. After implement, store the branch it reports in `state.json`.
 
 Tell the user one short Spanish line per phase (start and result). Do not paste artifact contents into chat; give the path.
+
+## 4.1 Claim the ticket (main thread, right after intake, before 4a)
+
+Runs once per ticket, when the intake phase ran (not on `--from` a later phase). You do it yourself with the adapter, because it may need to ask the user.
+
+1. `me = whoami()`, `owner = assignee(ticket)`. Ids stay in memory; never write them to any file.
+2. `owner` set and `owner.id != me.id`: ask (AskUserQuestion) "<ticket> está asignado a <owner.name>. ¿Seguro que querés trabajarlo? Se va a mover a <states.in_progress> y se te va a asignar." Options:
+   - "Sí, tomarlo" -> continue; assignment is mandatory in this case, whatever `assign_on_start` says.
+   - "No, detener" -> state `stopped`, stop. Nothing was moved or assigned.
+   In dry run, do not ask: warn in one Spanish line that it belongs to <owner.name> and that nothing is moved or assigned.
+3. Not dry run: `move(ticket, "in_progress")`; then `assign(ticket, me)` when `assign_on_start` is true (default) or the user confirmed taking it in step 2. A failed `assign` after a successful move: tell the user and ask "¿Seguimos sin asignar?" - "Seguir" / "Detener".
+4. Persist `claim` in state.json: `{ "previous_owner": <owner.name or null>, "taken_over": true|false, "moved": true|false, "assigned": true|false }` (display names only). Tell the user one Spanish line: status and assignee now.
 
 ## 4a. Resolve the base branch (after intake, before research)
 

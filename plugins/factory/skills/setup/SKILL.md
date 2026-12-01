@@ -44,6 +44,7 @@ You run in the main thread and write exactly one repo file: `<root>/.claude/fact
 1. "¿Qué tracker usa este repo?" - monday / Jira.
 2. Board: monday "Nombre del board (`Workspace / Board` o solo `Board`):"; Jira "Clave del proyecto (ej. ABC):".
 3. "Estados para en progreso y en revisión (separados por coma)." Defaults: monday `Working on it, In review`; Jira `In Progress, In Review`.
+3b. "¿Asignarte la story automáticamente cuando el factory la mueve a en progreso?" - Sí / No -> `assignment.assign_on_start`. monday only, when the board has several people columns: "¿Qué columna de personas indica el responsable?" (options: the column names) -> `assignment.people_column`. Say that a story assigned to someone else always asks for confirmation, and that confirming moves it and assigns it to you.
 4. "Rama base detectada: <branch>. ¿La usamos?" - Sí / Otra (free text).
 4b. "¿Algún epic o historia padre usa otra rama base? Formato `CLAVE-PADRE: rama` por línea (Jira: clave; monday: nombre del item). Vacío = ninguna." Show the parent-branch hints when there are any. -> `base_branch_by_parent`.
 5. "Checks detectados: <list>. ¿Los usamos?" - Sí / Editar (free text, one command per line) / Ninguno.
