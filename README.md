@@ -35,7 +35,7 @@ Validate after editing, from the repo root: `claude plugin validate .`.
 
 | # | Phase | Agent / model | Output in `.factory/<ticket>/` | Gate |
 |---|---|---|---|---|
-| 1 | Intake | `factory-intake` / haiku | `ticket.md`; then the main thread claims the ticket: moved to in_progress and assigned to you | Confirm if it belongs to someone else |
+| 1 | Intake | `factory-intake` / haiku | `ticket.md`; then the main thread runs the start checks and claims the ticket: moved to in_progress and assigned to you | Ask on failed start checks; confirm if it belongs to someone else |
 | 2 | Research | `factory-researcher` / sonnet, read-only | `research.md` (CodeGraph first) | - |
 | 3 | Plan (Elephant) | `factory-planner` / opus, effort xhigh | `plan.md` | - |
 | 3b | Goldfish review | `egm:*` agents, clean context | `plan-review.md`; planner revises once | Human approves |
@@ -64,6 +64,28 @@ assignment:
 - Unassigned or already yours: moved to in_progress and, with `assign_on_start`, assigned to you.
 - Assigned to someone else: it asks first. "Sí, tomarlo" moves it to in_progress and assigns it to you (always); "No, detener" stops without touching it.
 - Dry run: no question, only a warning; nothing is moved or assigned. Resuming with `--from` a later phase does not claim again.
+
+## Start requirements and estimate
+
+Optional checks a ticket must pass before the factory starts it, run right after intake and before it is moved or assigned. Fields go by display name, so each project can point at its own field:
+
+```yaml
+start_requirements:
+  on_fail: ask                       # ask | stop | warn
+  checks:
+    - field: "Total HL"              # must have a value
+    - section: "Acceptance criteria" # ticket.md section must not be empty
+    - no_open_links: "is blocked by" # Jira link type; monday: "dependency"
+    - status_in: ["Ready for Dev"]
+estimate:
+  field: "Total HL"                  # or "Original estimate", "Story points", ...
+  unit: hours                        # hours | days | points
+  tolerance: 25                      # percent
+```
+
+- `ask` on a failed check: "Comentar en el ticket y detener" posts what is missing; "Arrancar igual" asks for a reason and posts "Work started without: ... Reason: ..."; "Detener" touches nothing.
+- The planner estimates the work on its own and writes "Effort estimate" in `plan.md` with the drivers. Before Gate A, a plan above the ticket estimate by more than `tolerance` offers to comment the deviation on the ticket. The ship comment ends with `Estimate: ticket <x> / plan <y>`.
+- Dry run: failures and deviations are shown, nothing is commented.
 
 ## Base branch per ticket
 
@@ -152,7 +174,7 @@ It copies the mod to `~/.config/herdr-app/mods/agent-flow/` (an existing copy is
 
 ## Trackers
 
-Both adapters implement `get`, `move`, `comment`, `link_pr`, `whoami`, `assignee`, `assign`. Logical states (`in_progress`, `in_review`) map to real names through `states`.
+Both adapters implement `get`, `move`, `comment`, `link_pr`, `whoami`, `assignee`, `assign`, `fields`, `open_links`. Logical states (`in_progress`, `in_review`) map to real names through `states`.
 
 - monday (`skills/tracker-monday`): monday MCP. The board is resolved by name; ids are never written to a repo (a local-only `USER_PREFERENCES.md` may hold them).
 - Jira (`skills/tracker-jira`): Atlassian MCP. `board` is the project key; moves use the transition whose target status matches.
