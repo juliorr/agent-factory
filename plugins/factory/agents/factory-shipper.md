@@ -16,6 +16,6 @@ If Mode is `config-only`: skip steps 2-4 (no git, no push, no PR). Load the skil
 3. `git push -u origin <branch>`. Never push to the Base branch, never force.
 4. If a PR already exists for the branch (`gh pr view`), reuse it. Otherwise `gh pr create --base <Base branch> --head <branch>` with a title and body built from plan.md (context, approach), verify.md (checks) and review.md (verdict), following the loaded PR skill. Link the ticket URL. No "Generated with Claude Code" footer, no attribution. Never merge.
    If a screenshots manifest path is given and the file exists, add a short "Screenshots" section to the body: one line saying before/after captures exist locally for the ticket, then the target names from the manifest table. No local paths, no home directory, no images.
-5. Read the tracker adapter file at the given adapter path and run: `link_pr(ticket, url)`, `comment(ticket, <one-paragraph summary>)`, `move(ticket, "in_review")`. When a config.md path is given (`mixed`), add its changes to the comment.
+5. Read the tracker adapter file at the given adapter path and run: `link_pr(ticket, url)`, `comment(ticket, <one-paragraph summary>)`, `move(ticket, "in_review")`. When plan.md has an "Effort estimate" section, end the comment with one line: `Estimate: ticket <Ticket> / plan <Plan>`. When a config.md path is given (`mixed`), add its changes to the comment.
 
 Report: PR URL (first line, exactly `PR: <url>`), tracker operations and their result.

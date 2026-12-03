@@ -30,7 +30,7 @@ Arguments: `$ARGUMENTS`
 
 1. Repo root: `git rev-parse --show-toplevel`. Not a git repo: stop.
 2. Read `<root>/.claude/factory.yml`. If missing: tell the user "No hay .claude/factory.yml en este repo. Ejecutá /factory:setup para configurarlo." and STOP. (`${CLAUDE_PLUGIN_ROOT}/templates/factory.config.yml` is the documented reference.)
-3. Validate: `tracker` in {monday, jira}; `board`, `states.in_progress`, `states.in_review`, `base_branch` present; `egm` in {full, lite, off} (default `full`). If `screenshots.enabled` is true: `platform` in {web, mobile, desktop, cli}; `driver` valid for it (web: playwright, chrome-mcp, chrome-cdp; mobile: maestro, simctl, adb; desktop: playwright-electron, screencapture; cli: vhs, freeze; any: custom); `custom_command` set when driver is `custom`; `base_url` set on web unless `screenshots.environment` is set; `environment`, when set, names a key of `environments`; `before` in {auto, always, never} (default `auto`); `output_dir` default `~/Ticket/{ticket}`. Optional `assignment`: `assign_on_start` boolean (default `true`), `people_column` non-empty string (monday only). Optional `base_branch_by_parent`: map of non-empty parent key (Jira key or monday item name) -> non-empty branch name. Optional `clients`: list of non-empty names. Optional `environments`: map of name -> `{ base_url, ready?, start?, login?, notes? }`; `base_url` required; `login` in {user-session, none} (default `none`); an environment is remote when the `base_url` host is not `localhost`, `127.0.0.1` or `0.0.0.0`, and a remote one must not have `start`; `base_url` containing `{client}` requires `clients`; no `base_url` may carry userinfo (`user:pass@`) or secret-looking query params (`token`, `key`, `password`, `secret`). On error, report it and stop.
+3. Validate: `tracker` in {monday, jira}; `board`, `states.in_progress`, `states.in_review`, `base_branch` present; `egm` in {full, lite, off} (default `full`). If `screenshots.enabled` is true: `platform` in {web, mobile, desktop, cli}; `driver` valid for it (web: playwright, chrome-mcp, chrome-cdp; mobile: maestro, simctl, adb; desktop: playwright-electron, screencapture; cli: vhs, freeze; any: custom); `custom_command` set when driver is `custom`; `base_url` set on web unless `screenshots.environment` is set; `environment`, when set, names a key of `environments`; `before` in {auto, always, never} (default `auto`); `output_dir` default `~/Ticket/{ticket}`. Optional `assignment`: `assign_on_start` boolean (default `true`), `people_column` non-empty string (monday only). Optional `start_requirements`: `on_fail` in {ask, stop, warn} (default `ask`); `checks` a list where each item has exactly one of `field` (non-empty name), `section` (a ticket.md section name), `no_open_links` (non-empty link type name), `status_in` (non-empty list). Optional `estimate`: `field` non-empty, `unit` in {hours, days, points} (default `hours`), `tolerance` a number >= 0 (default `25`). Optional `base_branch_by_parent`: map of non-empty parent key (Jira key or monday item name) -> non-empty branch name. Optional `clients`: list of non-empty names. Optional `environments`: map of name -> `{ base_url, ready?, start?, login?, notes? }`; `base_url` required; `login` in {user-session, none} (default `none`); an environment is remote when the `base_url` host is not `localhost`, `127.0.0.1` or `0.0.0.0`, and a remote one must not have `start`; `base_url` containing `{client}` requires `clients`; no `base_url` may carry userinfo (`user:pass@`) or secret-looking query params (`token`, `key`, `password`, `secret`). On error, report it and stop.
    - No `screenshots` key at all: run the "Setup questions" of `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md` now (it may write the block into factory.yml), then continue.
    - Screenshots skill path: resolve `${CLAUDE_PLUGIN_ROOT}/skills/screenshots/SKILL.md` to an absolute path. Output dir: replace `{ticket}`, expand `~` to `$HOME`, make it absolute.
 4. Adapter path: `${CLAUDE_PLUGIN_ROOT}/skills/tracker-<tracker>/SKILL.md`. Resolve it to an absolute path; you pass it to intake and shipper.
@@ -41,7 +41,7 @@ Arguments: `$ARGUMENTS`
 { "ticket": "<ticket>", "dry_run": false, "phase": "intake", "status": "pending",
   "base_branch": null, "base_branch_source": null, "change_type": null,
   "environment": null, "client": null,
-  "claim": null,
+  "readiness": null, "claim": null, "estimate_check": null,
   "branch": null, "pr_url": null, "corrections": { "plan": 0, "verify": 0, "review": 0 },
   "history": [ { "phase": "intake", "status": "done", "started_at": "<ISO>", "ended_at": "<ISO>" } ] }
 ```
@@ -87,9 +87,9 @@ You have no prior conversation. Work only from the files above.
 
 | # | Phase | subagent_type | Phase-specific fields | Output |
 |---|---|---|---|---|
-| 1 | intake | `factory:factory-intake` | Tracker, board, adapter path, `assignment.people_column` (monday) | ticket.md (read-only; claim follows in 4.1) |
+| 1 | intake | `factory:factory-intake` | Tracker, board, adapter path, `assignment.people_column` (monday), `estimate` excerpt (or "none") | ticket.md (read-only; start checks and claim follow in 4.1) |
 | 2 | research | `factory:factory-researcher` | - | research.md |
-| 3 | plan | `factory:factory-planner` | Mode: draft, `environments` + `clients` excerpt, `screenshots.environment` (or "none") | plan.md |
+| 3 | plan | `factory:factory-planner` | Mode: draft, `environments` + `clients` excerpt, `screenshots.environment` (or "none"), `estimate` excerpt (or "none") | plan.md |
 | 3b | plan-review | EGM Goldfish (section 5) | - | plan-review.md |
 | 3c | screenshots-before | `factory:factory-screenshotter` | Section 5b | screenshots-before.md |
 | 4 | implement | `factory:factory-implementer` | Ship skills (for commit messages), branch from state if any | code + commits; returns branch |
@@ -103,10 +103,25 @@ After each Agent call: confirm the output file exists and is non-empty. If not, 
 
 Tell the user one short Spanish line per phase (start and result). Do not paste artifact contents into chat; give the path.
 
-## 4.1 Claim the ticket (main thread, right after intake, before 4a)
+## 4.1 Start checks and claim (main thread, right after intake, before 4a)
 
-Runs once per ticket, when the intake phase ran (not on `--from` a later phase). You do it yourself with the adapter, because it may need to ask the user.
+Runs once per ticket, when the intake phase ran (not on `--from` a later phase). You do it yourself with the adapter, because it may need to ask the user. Start checks run first: nothing is moved or assigned until they pass or the user overrides them.
 
+0. **Start requirements** (only when `start_requirements` is set). Evaluate every check:
+   - `field: <name>`: `fields(ticket, [name])` returns a non-empty value. A name the tracker does not have fails with "field not found" and the closest names.
+   - `section: <name>`: that ticket.md section exists and is not "None", "None stated" or empty.
+   - `no_open_links: <type>`: `open_links(ticket, type)` is empty; otherwise list the open keys with their status.
+   - `status_in: [..]`: ticket.md "Status" equals one of them (case-insensitive).
+
+   All pass: continue. Failures, by `on_fail`:
+   - `warn`: one Spanish line listing them, continue.
+   - `stop`: list them, state `stopped`, stop.
+   - `ask`: list them and ask (AskUserQuestion) "<ticket> no cumple los requisitos para empezar. ¿Qué hacemos?" Options:
+     - "Comentar en el ticket y detener" -> `comment(ticket, ...)`: English, plain text, lists what is missing and asks for it before work starts. State `stopped`, stop.
+     - "Arrancar igual" -> ask the reason (free text), then `comment(ticket, ...)`: "Work started without: <list>. Reason: <reason>." Continue.
+     - "Detener" -> state `stopped`, stop. Nothing commented, moved or assigned.
+   Dry run: list the failures in one Spanish line, ask nothing, comment nothing, continue.
+   Persist `readiness` in state.json: `{ "failed": [<check: reason>], "decision": "passed" | "warned" | "override" | "stopped", "reason": <text or null> }`.
 1. `me = whoami()`, `owner = assignee(ticket)`. Ids stay in memory; never write them to any file.
 2. `owner` set and `owner.id != me.id`: ask (AskUserQuestion) "<ticket> está asignado a <owner.name>. ¿Seguro que querés trabajarlo? Se va a mover a <states.in_progress> y se te va a asignar." Options:
    - "Sí, tomarlo" -> continue; assignment is mandatory in this case, whatever `assign_on_start` says.
@@ -184,6 +199,8 @@ Runs for `config-only` and `mixed`. You do it yourself, not a subagent: it needs
 Never apply a change that was not approved in this step, never batch approvals, never enter or store credentials.
 
 ## 6. Gates (AskUserQuestion, one question, Spanish)
+
+**Estimate check - right before Gate A** (only when `estimate` is set). Read plan.md "Effort estimate". Tell the user in one Spanish line: ticket estimate, plan estimate and delta. When the ticket has an estimate and the plan exceeds it by more than `estimate.tolerance` percent, ask "El plan estima <plan> contra <ticket estimate> del ticket (+<delta>%). ¿Comentamos el desvío en el ticket?" - "Comentar" / "No comentar". Comentar -> `comment(ticket, ...)`: English, plain text, both estimates, the delta and the drivers listed in plan.md. Dry run: show the line, ask nothing, comment nothing. Persist `estimate_check` in state.json: `{ "ticket": <value or null>, "plan": <value>, "delta_pct": <n or null>, "commented": true|false }`.
 
 **Gate A - after 3b (or after 3 when EGM is skipped).** First tell the user, in Spanish: base branch and source (`state.base_branch`, `state.base_branch_source`), change type, test environment (and client), and every ticket.md "Branch mentions" entry verbatim (or "ninguna"). Question: "Plan listo en <D>/plan.md. ¿Cómo seguimos?" Options:
 - "Aprobar" -> section 4b. If the environment's `base_url` has `{client}` and plan.md gives no client, ask "¿Qué cliente?" (options from `clients`, free text above 4) and persist it.

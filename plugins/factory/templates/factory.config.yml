@@ -21,6 +21,23 @@ assignment:
   assign_on_start: true      # assign the ticket to you when it moves to in_progress
   # people_column: "Person"  # monday only: the owner column, when the board has several
 
+# Optional: what a ticket must have before the factory starts it. Checked right after intake,
+# before the ticket is moved or assigned. Fields go by display name (Jira field / monday column).
+# start_requirements:
+#   on_fail: ask                      # ask (comment + stop / start anyway with a reason / stop) | stop | warn
+#   checks:
+#     - field: "Total HL"             # must have a value
+#     - section: "Acceptance criteria" # ticket.md section must not be empty
+#     - no_open_links: "is blocked by" # Jira link type; monday: "dependency"
+#     - status_in: ["Ready for Dev"]
+
+# Optional: the high-level estimate the work is measured against. The planner estimates on its
+# own and Gate A offers to comment on the ticket when the plan exceeds it by more than tolerance.
+# estimate:
+#   field: "Total HL"                 # e.g. "Original estimate", "Story points"
+#   unit: hours                       # hours | days | points
+#   tolerance: 25                     # percent
+
 # Branch the work starts from and the PR targets. Factory never pushes to it.
 # Fallback when no base_branch_by_parent entry matches and no --base flag is given.
 base_branch: main

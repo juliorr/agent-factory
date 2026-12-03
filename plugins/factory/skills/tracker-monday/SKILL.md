@@ -19,6 +19,8 @@ The orchestrator and the intake/shipper agents call these operations. Logical st
 | `whoami()` | The user the tracker MCP is authenticated as: `{id, name}`. Id in memory only. |
 | `assignee(ticket)` | The current assignee `{id, name}`, or null when unassigned. Id in memory only. |
 | `assign(ticket, user)` | Make `user` (from `whoami`) the ticket's assignee, replacing any previous one. |
+| `fields(ticket, names)` | `{name: value or null}` for each display name. Matched case-insensitively; resolved ids stay in memory. Unknown name: `null` plus the closest names. |
+| `open_links(ticket, type)` | Linked tickets of that link type that are not done: `[{key, status}]`. |
 
 `ticket.md` format:
 
@@ -30,6 +32,7 @@ Status: <current status>
 Type: <story | bug | task | ...>
 Labels: <labels, components or tags, comma-separated; "none">
 Assignee: <display name; "unassigned">
+Estimate: <value of `config.estimate.field` with `config.estimate.unit`; "none" when empty; omit the line when `estimate` is not configured>
 
 ## Description
 <description, converted to markdown>
@@ -51,7 +54,7 @@ Assignee: <display name; "unassigned">
 
 - Load the MCP tools with ToolSearch (or `searchTools`) when they are deferred.
 - If the MCP server needs authentication or is not connected, stop and tell the user. Never fall back to scraping or another API.
-- In dry run, only reads run (`get`, `whoami`, `assignee`). `move`, `assign`, `comment` and `link_pr` are skipped and reported as skipped.
+- In dry run, only reads run (`get`, `whoami`, `assignee`, `fields`, `open_links`). `move`, `assign`, `comment` and `link_pr` are skipped and reported as skipped.
 - Comments are in English, plain text, no Claude/Anthropic attribution.
 - Never write tracker ids (board, item, column, issue ids) into any repository file.
 
@@ -71,5 +74,7 @@ Assignee: <display name; "unassigned">
 - **whoami**: the monday MCP tool that returns the authenticated user (find it with ToolSearch "monday current user", e.g. `get_user_context`) -> `{id, name}`.
 - **assignee**: the people column's value on the item -> the first person `{id, name}`, or null when empty. Teams are reported by name, never matched as the user.
 - **assign**: `change_item_column_values` with `{"<people_column_id>": {"personsAndTeams": [{"id": <user.id>, "kind": "person"}]}}`, replacing the previous owners. Already exactly that person: no-op.
+- **fields**: column values of the item, matching each name against the board's column titles. Numbers as is; status/dropdown by label; people by name; empty = null. A monday item has no estimate unit: take the number as `config.estimate.unit`.
+- **open_links**: only `type` "dependency" (case-insensitive) is supported: the items in the board's dependency column whose status is not the board's done label. Any other type, or no dependency column: report the check as unsupported (the orchestrator treats it as a failure with that reason).
 
 If the repo has a work-item writing skill listed in `skills_by_phase.ship` (for example `writing-work-items`), load it before writing any update text.
